@@ -11,9 +11,10 @@ PluginComponent {
 
     property int dueCount: 0
 
-    Process {
-        id: launcher
-        command: ["stride"]
+    // Launch (or toggle) the Stride window. execDetached is used instead of a
+    // Process so the click handler never depends on a long-lived child process.
+    function launchStride() {
+        Quickshell.execDetached(["stride"]);
     }
 
     Process {
@@ -80,13 +81,8 @@ PluginComponent {
         }
     }
 
-    pillClickAction: (x, y, width, section, screen) => {
-        if (!launcher.running)
-            launcher.running = true;
-    }
-
-    pillRightClickAction: (x, y, width, section, screen) => {
-        if (!launcher.running)
-            launcher.running = true;
-    }
+    // Zero-argument handlers: DMS calls these directly instead of trying to
+    // anchor a popout, which keeps the click reliable in every bar layout.
+    pillClickAction: launchStride
+    pillRightClickAction: launchStride
 }
