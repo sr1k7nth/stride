@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Runtime data
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Editors / OS
+.venv/
+.idea/
+.vscode/
+.DS_Store

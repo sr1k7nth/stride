@@ -1,0 +1,13 @@
+{
+    "id": "stride",
+    "name": "Stride",
+    "description": "Bar button that opens Stride, the todo widget with a completion heatmap. Shows how many tasks are due today.",
+    "version": "1.0.0",
+    "author": "sr1k7nth",
+    "icon": "checklist",
+    "type": "widget",
+    "capabilities": ["dankbar-widget"],
+    "component": "./StrideWidget.qml",
+    "requires": ["stride"],
+    "permissions": []
+}

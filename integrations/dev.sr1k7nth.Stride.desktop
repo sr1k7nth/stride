@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Stride
+GenericName=Todo widget
+Comment=Todo list with a completion heatmap
+Exec=@STRIDE@
+Icon=dev.sr1k7nth.Stride
+Terminal=false
+Categories=Utility;Office;
+StartupNotify=true
+StartupWMClass=dev.sr1k7nth.Stride
+Keywords=todo;task;tasks;habit;streak;heatmap;
+Actions=NewTask;
+
+[Desktop Action NewTask]
+Name=New task
+Exec=@STRIDE@

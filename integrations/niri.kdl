@@ -1,0 +1,14 @@
+// Stride — todo widget with a completion heatmap.
+// Append this to ~/.config/niri/config.kdl, then run: niri msg action load-config-file
+
+window-rule {
+    match app-id=r#"^dev\.sr1k7nth\.Stride$"#
+    open-floating true
+    default-column-width { fixed 400; }
+    default-window-height { fixed 660; }
+    default-floating-position x=24 y=64 relative-to="top-right"
+}
+
+binds {
+    Mod+Shift+S hotkey-overlay-title="Stride: tasks & heatmap" { spawn "stride"; }
+}

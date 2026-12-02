@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1c1c24"/>
+      <stop offset="1" stop-color="#141415"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="124" height="124" rx="30" fill="url(#bg)" stroke="#878787" stroke-opacity="0.35" stroke-width="2"/>
+  <!-- heatmap grid: 3x3, Vague green -->
+  <g>
+    <rect x="25" y="25" width="22" height="22" rx="5" fill="#9ed474" fill-opacity="0.20"/>
+    <rect x="53" y="25" width="22" height="22" rx="5" fill="#9ed474" fill-opacity="0.14"/>
+    <rect x="81" y="25" width="22" height="22" rx="5" fill="#9ed474" fill-opacity="0.32"/>
+    <rect x="25" y="53" width="22" height="22" rx="5" fill="#9ed474" fill-opacity="0.32"/>
+    <rect x="53" y="53" width="22" height="22" rx="5" fill="#9ed474" fill-opacity="0.56"/>
+    <rect x="81" y="53" width="22" height="22" rx="5" fill="#9ed474" fill-opacity="0.78"/>
+    <rect x="25" y="81" width="22" height="22" rx="5" fill="#9ed474" fill-opacity="0.56"/>
+    <rect x="53" y="81" width="22" height="22" rx="5" fill="#9ed474" fill-opacity="0.88"/>
+    <rect x="81" y="81" width="22" height="22" rx="5" fill="#b4d4cf"/>
+  </g>
+  <path d="M88 90.5 L92.5 95 L101.5 85" fill="none" stroke="#141415" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

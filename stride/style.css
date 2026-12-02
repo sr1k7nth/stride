@@ -1,0 +1,351 @@
+/* Stride — Vague palette (vague.nvim). */
+
+@define-color bg #141415;
+@define-color raised #1c1c24;
+@define-color raised_hi #22222c;
+@define-color line #252530;
+@define-color text #cdcdcd;
+@define-color dim #878787;
+@define-color faint #606079;
+@define-color accent #b4d4cf;
+@define-color heat #9ed474;
+@define-color late #d8647e;
+
+window.stride-window {
+  background: transparent;
+}
+
+.card {
+  background: @bg;
+  border: 1px solid @line;
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+
+/* ------------------------------------------------------------------ header */
+
+.header {
+  padding: 12px 10px 8px 16px;
+  min-height: 30px;
+}
+
+.title {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  color: @text;
+}
+
+.pill {
+  background: rgba(180, 212, 207, 0.12);
+  border-radius: 999px;
+  padding: 4px 10px;
+}
+
+.pill label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #c4ded9;
+}
+
+.dot {
+  background: @accent;
+  border-radius: 999px;
+}
+
+button.icon-button {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 2px;
+  border-radius: 8px;
+  color: @dim;
+}
+
+button.icon-button:hover {
+  background: @raised;
+  color: @text;
+}
+
+/* -------------------------------------------------------------------- body */
+
+.body {
+  padding: 4px 14px 14px 14px;
+}
+
+.add-row {
+  background: @raised;
+  border: 1px solid @line;
+  border-radius: 10px;
+  padding: 2px 4px 2px 11px;
+}
+
+.add-row:focus-within {
+  background: @raised_hi;
+  border-color: rgba(180, 212, 207, 0.5);
+}
+
+entry.add-input {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 7px 0;
+  min-height: 24px;
+  color: @text;
+  caret-color: @accent;
+}
+
+entry.add-input:focus {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+entry.add-input placeholder {
+  color: @faint;
+}
+
+button.repeat-button {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 4px 8px;
+  min-height: 24px;
+  border-radius: 7px;
+  color: @faint;
+  font-size: 11px;
+}
+
+button.repeat-button:hover {
+  background: rgba(205, 205, 205, 0.05);
+  color: @dim;
+}
+
+button.repeat-button.active {
+  background: rgba(158, 212, 116, 0.18);
+  color: #cfe6b8;
+}
+
+button.repeat-button.active:hover {
+  background: rgba(158, 212, 116, 0.26);
+  color: #dceccb;
+}
+
+button.repeat-button.open {
+  background: rgba(205, 205, 205, 0.06);
+  color: @text;
+}
+
+/* -------------------------------------------------------------------- list */
+
+.task-scroll {
+  background: transparent;
+}
+
+.task-scroll > viewport {
+  background: transparent;
+}
+
+.task-list {
+  padding: 0;
+}
+
+.task-row {
+  padding: 5px 8px;
+  border-radius: 9px;
+  min-height: 28px;
+}
+
+.task-row:hover {
+  background: @raised;
+}
+
+.task-label {
+  font-size: 13px;
+  color: #c8c8c8;
+}
+
+.task-label.done {
+  color: @faint;
+}
+
+.task-row.upcoming .task-label {
+  color: @faint;
+}
+
+.row-hint {
+  font-size: 10px;
+  color: @faint;
+  margin-right: 2px;
+}
+
+.row-hint.late {
+  color: @late;
+}
+
+.section-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: @faint;
+}
+
+checkbutton.taskcheck {
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0;
+  margin: 0;
+}
+
+checkbutton.taskcheck > check {
+  min-width: 15px;
+  min-height: 15px;
+  border-radius: 999px;
+  border: 1.5px solid #3a3a46;
+  background: transparent;
+  color: transparent;
+}
+
+checkbutton.taskcheck > check:hover {
+  border-color: @heat;
+}
+
+checkbutton.taskcheck > check:checked {
+  background: @heat;
+  border-color: @heat;
+  color: #141415;
+}
+
+button.delete-button {
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  color: @dim;
+}
+
+button.delete-button:hover {
+  color: @text;
+  background: transparent;
+}
+
+.undo-hint {
+  font-size: 10px;
+  color: @faint;
+  opacity: 0;
+  margin-right: 4px;
+}
+
+.task-row:hover .undo-hint {
+  opacity: 0.8;
+}
+
+.empty {
+  padding: 24px 18px 34px 18px;
+}
+
+.empty-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: @dim;
+}
+
+.empty-hint {
+  font-size: 11.5px;
+  color: @faint;
+}
+
+/* ------------------------------------------------------------------ filter */
+
+.filter-bar {
+  padding: 1px 2px;
+}
+
+.filter-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: @dim;
+}
+
+button.chip-button {
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid @line;
+  background: @raised;
+  color: @text;
+  box-shadow: none;
+}
+
+button.chip-button:hover {
+  background: @raised_hi;
+  border-color: rgba(180, 212, 207, 0.35);
+}
+
+/* ------------------------------------------------------------------ repeat */
+
+.repeat-tray {
+  background: @raised;
+  border: 1px solid @line;
+  border-radius: 10px;
+  padding: 9px 10px;
+}
+
+button.chip {
+  font-size: 11px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid @line;
+  background: rgba(205, 205, 205, 0.03);
+  color: @dim;
+  box-shadow: none;
+  min-height: 18px;
+}
+
+button.chip:hover {
+  color: @text;
+  border-color: rgba(180, 212, 207, 0.4);
+}
+
+button.chip.selected {
+  background: rgba(158, 212, 116, 0.18);
+  border-color: rgba(158, 212, 116, 0.5);
+  color: #dceccb;
+}
+
+.custom-repeat {
+  padding: 1px 2px 0 2px;
+}
+
+.custom-repeat label {
+  font-size: 11px;
+  color: @faint;
+}
+
+spinbutton.spin {
+  background: @raised_hi;
+  border-radius: 7px;
+  border: 1px solid @line;
+  color: @text;
+  min-width: 42px;
+}
+
+/* ---------------------------------------------------------------- activity */
+
+separator.rule {
+  background: @line;
+  min-height: 1px;
+  margin: 2px 0;
+}
+
+.scope-label {
+  font-size: 10px;
+  color: @faint;
+}
+
+.heatmap-caption {
+  font-size: 10.5px;
+  color: @faint;
+  margin: 0 2px 1px 2px;
+}
