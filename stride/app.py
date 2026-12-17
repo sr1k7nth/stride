@@ -11,7 +11,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
-from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
+from gi.repository import Gdk, Gio, GLib, GObject, Gtk, Pango  # noqa: E402
 
 from .heatmap import Heatmap  # noqa: E402
 from .store import (  # noqa: E402
@@ -54,6 +54,21 @@ def _relative_day(day: date, today: date) -> str:
     return f"{-delta} days late"
 
 
+def _move_in_order(ids: list[int], source_id: int, target_id: int) -> list[int]:
+    """Move source_id next to target_id: before when dragging up, after when down."""
+    if source_id == target_id or source_id not in ids or target_id not in ids:
+        return list(ids)
+    source_index = ids.index(source_id)
+    target_index = ids.index(target_id)
+    out = list(ids)
+    out.remove(source_id)
+    insert_at = out.index(target_id)
+    if source_index < target_index:
+        insert_at += 1
+    out.insert(insert_at, source_id)
+    return out
+
+
 class StrideWindow(Gtk.ApplicationWindow):
     def __init__(self, app: Gtk.Application):
         super().__init__(application=app, title="Stride")
@@ -67,6 +82,8 @@ class StrideWindow(Gtk.ApplicationWindow):
         self.filter_day: date | None = None
         self.pending_repeat: Recurrence | None = None
         self._chip_buttons: dict[str, Gtk.Button] = {}
+        self._open_ids: list[int] = []
+        self._drag_id: int | None = None
 
         self._build_ui()
         self._install_shortcuts()
@@ -353,6 +370,7 @@ class StrideWindow(Gtk.ApplicationWindow):
             )
 
         open_tasks = self.store.open_tasks(today) if self.filter_day is None else []
+        self._open_ids = [o.task.id for o in open_tasks]
         due = [o for o in open_tasks if o.is_due(today) and not o.completed_today]
         upcoming = [o for o in open_tasks if not o.is_due(today) and not o.completed_today]
         done = self.store.completed_on(self.filter_day or today)
@@ -413,12 +431,15 @@ class StrideWindow(Gtk.ApplicationWindow):
 
     def _task_row(self, task, done: bool, due=None) -> Gtk.Widget:
         today = date.today()
-        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         row.add_css_class("task-row")
         if done:
             row.add_css_class("done")
         elif due is not None and not due.is_due(today):
             row.add_css_class("upcoming")
+
+        if not done:
+            row.append(self._drag_handle(row, task))
 
         check = Gtk.CheckButton()
         check.add_css_class("taskcheck")
@@ -451,20 +472,95 @@ class StrideWindow(Gtk.ApplicationWindow):
                 hint_label.add_css_class("late")
             row.append(hint_label)
 
+        edit = Gtk.Button()
+        edit.set_icon_name("document-edit-symbolic")
+        edit.add_css_class("edit-button")
+        edit.set_tooltip_text("Rename")
+        edit.set_valign(Gtk.Align.CENTER)
+        edit.connect("clicked", lambda *_: self._begin_edit(row, label, task))
+        row.append(edit)
+        reveal = []
+
         if not done:
             remove = Gtk.Button()
             remove.set_icon_name("window-close-symbolic")
             remove.add_css_class("delete-button")
             remove.set_tooltip_text("Delete")
+            remove.set_valign(Gtk.Align.CENTER)
             remove.connect("clicked", lambda *_: self._delete(task.id))
             row.append(remove)
-            self._reveal_on_hover(row, remove)
+            reveal.append(remove)
+            row.add_controller(self._drop_target(row, task))
         else:
             undo = Gtk.Label(label="undo")
             undo.add_css_class("undo-hint")
             row.append(undo)
 
+        if reveal:
+            self._reveal_on_hover(row, *reveal)
         return row
+
+    # ------------------------------------------------------------ reordering
+
+    def _drag_handle(self, row: Gtk.Widget, task) -> Gtk.Widget:
+        handle = Gtk.Image.new_from_icon_name("drag-handle-symbolic")
+        handle.add_css_class("drag-handle")
+        handle.set_tooltip_text("Drag to reorder")
+        handle.set_valign(Gtk.Align.CENTER)
+        handle.set_opacity(0.35)
+
+        source = Gtk.DragSource.new()
+        source.set_actions(Gdk.DragAction.MOVE)
+
+        def on_prepare(src, _x, _y):
+            self._drag_id = task.id
+            try:
+                src.set_icon(Gtk.WidgetPaintable.new(row), 16, 16)
+            except Exception:
+                pass
+            return Gdk.ContentProvider.new_for_value(f"stride-task:{task.id}")
+
+        def on_end(_source, _drag, _paintable=None):
+            self._drag_id = None
+
+        source.connect("prepare", on_prepare)
+        source.connect("drag-end", on_end)
+        handle.add_controller(source)
+        return handle
+
+    def _drop_target(self, row: Gtk.Widget, task) -> Gtk.DropTarget:
+        target = Gtk.DropTarget.new(GObject.TYPE_STRING, Gdk.DragAction.MOVE)
+
+        def on_enter(_target, _x, _y):
+            row.add_css_class("drop-target")
+            return Gdk.DragAction.MOVE
+
+        def on_leave(_target):
+            row.remove_css_class("drop-target")
+
+        def on_drop(_target, value, _x, _y):
+            row.remove_css_class("drop-target")
+            return self._handle_drop(value, task.id)
+
+        target.connect("enter", on_enter)
+        target.connect("leave", on_leave)
+        target.connect("drop", on_drop)
+        return target
+
+    def _handle_drop(self, value, target_id: int) -> bool:
+        if not isinstance(value, str) or not value.startswith("stride-task:"):
+            return False
+        try:
+            source_id = int(value.split(":", 1)[1])
+        except ValueError:
+            return False
+        ids = list(self._open_ids)
+        new_ids = _move_in_order(ids, source_id, target_id)
+        if new_ids == ids:
+            return False
+        self.store.reorder(new_ids)
+        self._refresh_soon()
+        return True
 
     @staticmethod
     def _row_hint(task, done: bool, due, today: date) -> str:
@@ -485,12 +581,71 @@ class StrideWindow(Gtk.ApplicationWindow):
         return rec.label()
 
     @staticmethod
-    def _reveal_on_hover(row: Gtk.Widget, child: Gtk.Widget) -> None:
+    def _reveal_on_hover(row: Gtk.Widget, *children: Gtk.Widget) -> None:
         motion = Gtk.EventControllerMotion()
-        motion.connect("enter", lambda *_: child.set_opacity(0.6))
-        motion.connect("leave", lambda *_: child.set_opacity(0.0))
-        child.set_opacity(0.0)
+
+        def show(*_):
+            for child in children:
+                child.set_opacity(0.65)
+
+        def hide(*_):
+            for child in children:
+                child.set_opacity(0.0)
+
+        motion.connect("enter", show)
+        motion.connect("leave", hide)
+        for child in children:
+            child.set_opacity(0.0)
         row.add_controller(motion)
+
+    def _refresh_soon(self) -> None:
+        GLib.idle_add(self._refresh_idle)
+
+    def _refresh_idle(self) -> bool:
+        self.refresh()
+        return False
+
+    def _begin_edit(self, row: Gtk.Widget, label: Gtk.Label, task) -> None:
+        entry = Gtk.Entry()
+        entry.set_text(task.title)
+        entry.set_hexpand(True)
+        entry.set_valign(Gtk.Align.CENTER)
+        entry.add_css_class("rename-input")
+        row.insert_child_after(entry, label)
+        label.set_visible(False)
+
+        finished = False
+
+        def finish(save: bool) -> None:
+            nonlocal finished
+            if finished:
+                return
+            finished = True
+            if save:
+                new_title = entry.get_text().strip()
+                if new_title and new_title != task.title:
+                    self.store.rename(task.id, new_title)
+            self._refresh_soon()
+
+        entry.connect("activate", lambda *_: finish(True))
+
+        focus = Gtk.EventControllerFocus()
+        focus.connect("leave", lambda *_: finish(True))
+        entry.add_controller(focus)
+
+        keys = Gtk.EventControllerKey()
+
+        def on_key(_controller, keyval, _keycode, _state):
+            if keyval == Gdk.KEY_Escape:
+                finish(False)
+                return True
+            return False
+
+        keys.connect("key-pressed", on_key)
+        entry.add_controller(keys)
+
+        entry.grab_focus()
+        entry.select_region(0, -1)
 
     def _complete(self, task_id: int) -> None:
         self.store.complete(task_id)

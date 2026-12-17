@@ -13,7 +13,7 @@ from pathlib import Path
 
 # --------------------------------------------------------------------- schema
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS tasks (
@@ -22,7 +22,8 @@ CREATE TABLE IF NOT EXISTS tasks (
     created_at  INTEGER NOT NULL,
     deleted_at  INTEGER,
     done_at     INTEGER,          -- one-off tasks only
-    recurrence  TEXT              -- NULL for one-off tasks
+    recurrence  TEXT,             -- NULL for one-off tasks
+    position    INTEGER NOT NULL DEFAULT 0  -- manual order
 );
 CREATE TABLE IF NOT EXISTS completions (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -147,6 +148,7 @@ class Task:
     done_at: int | None
     recurrence: Recurrence | None
     last_completed_at: int | None = None
+    position: int = 0
 
     @property
     def is_recurring(self) -> bool:
@@ -208,6 +210,23 @@ class Store:
                 DROP TABLE tasks_v1;
                 """
             )
+            cols = {
+                row["name"] for row in self.conn.execute("PRAGMA table_info(tasks)")
+            }
+
+        if "position" not in cols:
+            # v2 -> v3: manual ordering. Seed with creation order.
+            self.conn.execute(
+                "ALTER TABLE tasks ADD COLUMN position INTEGER NOT NULL DEFAULT 0"
+            )
+            self.conn.execute(
+                """UPDATE tasks SET position = (
+                       SELECT COUNT(*) FROM tasks t2
+                       WHERE t2.created_at < tasks.created_at
+                          OR (t2.created_at = tasks.created_at AND t2.id < tasks.id)
+                   )"""
+            )
+            self.conn.commit()
 
     # ----------------------------------------------------------------- tasks
 
@@ -219,7 +238,8 @@ class Store:
             raise ValueError("task title must not be empty")
         now = when if when is not None else int(time.time())
         cur = self.conn.execute(
-            "INSERT INTO tasks (title, created_at, recurrence) VALUES (?, ?, ?)",
+            """INSERT INTO tasks (title, created_at, recurrence, position)
+               VALUES (?, ?, ?, COALESCE((SELECT MAX(position) + 1 FROM tasks), 0))""",
             (title, now, encode_recurrence(recurrence)),
         )
         self.conn.commit()
@@ -228,7 +248,7 @@ class Store:
     def _rows(self, where: str = "", params: tuple = ()) -> list[Task]:
         rows = self.conn.execute(
             f"""SELECT t.id, t.title, t.created_at, t.done_at, t.recurrence,
-                       MAX(c.completed_at) AS last_completed_at
+                       t.position, MAX(c.completed_at) AS last_completed_at
                   FROM tasks t
                   LEFT JOIN completions c ON c.task_id = t.id
                  WHERE t.deleted_at IS NULL {where}
@@ -243,6 +263,7 @@ class Store:
                 done_at=r["done_at"],
                 recurrence=parse_recurrence(r["recurrence"]),
                 last_completed_at=r["last_completed_at"],
+                position=r["position"],
             )
             for r in rows
         ]
@@ -264,7 +285,14 @@ class Store:
             for t in tasks
             if t.is_recurring or t.id not in today_done
         ]
-        out.sort(key=lambda o: (not o.is_due(today), o.due, o.task.created_at))
+        out.sort(
+            key=lambda o: (
+                not o.is_due(today),
+                o.task.position,
+                o.due,
+                o.task.created_at,
+            )
+        )
         return out
 
     def completed_on(self, day: date) -> list[Task]:
@@ -335,6 +363,14 @@ class Store:
     def delete(self, task_id: int) -> None:
         self.conn.execute(
             "UPDATE tasks SET deleted_at = ? WHERE id = ?", (int(time.time()), task_id)
+        )
+        self.conn.commit()
+
+    def reorder(self, ordered_ids: list[int]) -> None:
+        """Persist a manual order: position 0, 1, 2, ... for the given ids."""
+        self.conn.executemany(
+            "UPDATE tasks SET position = ? WHERE id = ?",
+            [(index, task_id) for index, task_id in enumerate(ordered_ids)],
         )
         self.conn.commit()
 

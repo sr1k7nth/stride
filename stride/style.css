@@ -159,6 +159,31 @@ button.repeat-button.open {
   background: @raised;
 }
 
+.task-row.drop-target {
+  background: rgba(180, 212, 207, 0.14);
+}
+
+.drag-handle {
+  color: @faint;
+  min-width: 14px;
+}
+
+entry.rename-input {
+  background: @raised_hi;
+  border: 1px solid rgba(180, 212, 207, 0.45);
+  border-radius: 7px;
+  padding: 3px 7px;
+  min-height: 22px;
+  color: @text;
+  caret-color: @accent;
+  box-shadow: none;
+}
+
+entry.rename-input:focus {
+  border-color: @accent;
+  box-shadow: none;
+}
+
 .task-label {
   font-size: 13px;
   color: #c8c8c8;
@@ -226,6 +251,21 @@ button.delete-button {
 }
 
 button.delete-button:hover {
+  color: @text;
+  background: transparent;
+}
+
+button.edit-button {
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  color: @faint;
+}
+
+button.edit-button:hover {
   color: @text;
   background: transparent;
 }

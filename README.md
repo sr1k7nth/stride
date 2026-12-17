@@ -56,6 +56,10 @@ network.
   one click away.
 - **Complete / undo** — click the circle. Recurring tasks keep their history and
   reappear on their next due date; one-off tasks stay done.
+- **Rename in place** — click the pencil on any row, edit the title, press
+  <kbd>Enter</kbd> to save or <kbd>Esc</kbd> to cancel.
+- **Reorder the list** — drag a row by its handle (⠿) onto another row. The
+  manual order is saved in the database and survives restarts.
 - **Due, done and upcoming** — rows are grouped into `TO DO`, `DONE TODAY` and
   `UPCOMING`; overdue tasks show how many days late they are.
 - **Completion heatmap** — six months of daily totals, shaded on a five-step
@@ -239,6 +243,8 @@ compositor/WM rules.
 | Add a task | Type, then <kbd>Enter</kbd> |
 | Change repeat rule | Click the repeat chip (`Once`) on the right of the input |
 | Complete / undo | Click the circle |
+| Rename a task | Click the pencil, edit, <kbd>Enter</kbd> saves, <kbd>Esc</kbd> cancels |
+| Reorder tasks | Drag the handle on the left of a row and drop it on another row |
 | Delete a task | Hover the row, click the × |
 | Focus the input | <kbd>Ctrl</kbd>+<kbd>N</kbd> |
 | Open the data folder | <kbd>Ctrl</kbd>+<kbd>D</kbd> or ⋮ → Open data folder |
@@ -316,15 +322,18 @@ The window size and floating position are set by `default-column-width` /
 sqlite3 ~/.local/share/stride/stride.db
 ```
 
-Schema (version 2):
+Schema (version 3):
 
-- `tasks` — `id`, `title`, `created_at`, `deleted_at`, `done_at`, `recurrence`
+- `tasks` — `id`, `title`, `created_at`, `deleted_at`, `done_at`, `recurrence`,
+  `position` (manual order within the due/upcoming groups)
 - `completions` — `id`, `task_id`, `completed_at` (one row per recurring completion)
 - `meta` — schema version / bookkeeping
 
 Back up by copying the file. Deleting a task hides it but keeps its completion
-history, so your heatmap stays intact. An older v1 database (`completed_at`
-column) is migrated automatically on first launch.
+history, so your heatmap stays intact. Older v1 (`completed_at`) and v2
+(no `position`) databases are migrated automatically on first launch; new
+tasks are appended to the end of the list, and the existing order is kept on
+upgrade.
 
 ## Command line
 
@@ -345,18 +354,18 @@ cd linux-todo
 # Run from the source tree without installing
 PYTHONPATH=. python3 -m stride
 
-# Tests (16: store, recurrence, streaks, migration)
+# Tests (24: store, recurrence, streaks, migration, ordering)
 PYTHONPATH=. python3 -m unittest discover -s tests -v
 ```
 
 Layout:
 
 ```
-stride/store.py     SQLite schema, recurrence math, day counts, streaks, migration
+stride/store.py     SQLite schema, recurrence math, day counts, streaks, migration, ordering
 stride/heatmap.py   cairo heatmap widget (hover, click, pulse)
-stride/app.py       GTK4 window, task lists, repeat tray, --count CLI
+stride/app.py       GTK4 window, task lists, rename, drag-to-reorder, --count CLI
 stride/style.css    Vague palette and widget styling
-tests/              16 unit tests
+tests/              24 unit tests (store, recurrence, streaks, migration, drop order)
 integrations/       niri snippet, DMS plugin, desktop entry, icon
 install.sh          per-user installer
 ```

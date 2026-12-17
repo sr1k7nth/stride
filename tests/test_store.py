@@ -88,6 +88,31 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(self.store.open_tasks(day), [])
         self.assertEqual(self.store.total_completed(), 1)
 
+    def test_rename(self):
+        day = date(2026, 12, 2)
+        task = self.store.add("Old name", when=ts(day, 8))
+        self.store.rename(task.id, "  New name  ")
+        self.assertEqual([t.task.title for t in self.store.open_tasks(day)], ["New name"])
+
+    def test_reorder_open_tasks(self):
+        day = date(2026, 12, 2)
+        a = self.store.add("A", when=ts(day, 8))
+        b = self.store.add("B", when=ts(day, 9))
+        c = self.store.add("C", when=ts(day, 10))
+        self.assertEqual(
+            [o.task.title for o in self.store.open_tasks(day)], ["A", "B", "C"]
+        )
+
+        self.store.reorder([c.id, a.id, b.id])
+        self.assertEqual(
+            [o.task.title for o in self.store.open_tasks(day)], ["C", "A", "B"]
+        )
+
+        d = self.store.add("D", when=ts(day, 11))
+        self.assertEqual(
+            [o.task.title for o in self.store.open_tasks(day)], ["C", "A", "B", "D"]
+        )
+
     # ------------------------------------------------------------- recurrence
 
     def test_daily_returns_next_day(self):
@@ -190,6 +215,46 @@ class StoreTest(unittest.TestCase):
         self.assertEqual([t.task.title for t in store.open_tasks(day)], ["legacy open"])
         self.assertEqual([t.title for t in store.completed_on(day)], ["legacy"])
         self.assertEqual(store.total_completed(), 1)
+        store.close()
+
+
+    def test_migrates_v2_positions(self):
+        path = Path(self.tmp.name) / "v2.db"
+        conn = sqlite3.connect(path)
+        conn.executescript(
+            """
+            CREATE TABLE tasks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                deleted_at INTEGER,
+                done_at INTEGER,
+                recurrence TEXT
+            );
+            CREATE TABLE completions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                task_id INTEGER NOT NULL,
+                completed_at INTEGER NOT NULL
+            );
+            """
+        )
+        day = date(2026, 12, 2)
+        conn.execute(
+            "INSERT INTO tasks (title, created_at) VALUES ('first', ?)", (ts(day, 8),)
+        )
+        conn.execute(
+            "INSERT INTO tasks (title, created_at) VALUES ('second', ?)", (ts(day, 9),)
+        )
+        conn.commit()
+        conn.close()
+
+        store = Store(path)
+        self.assertEqual(
+            [t.task.title for t in store.open_tasks(day)], ["first", "second"]
+        )
+        self.assertEqual(
+            [t.position for t in store._rows()], [0, 1]
+        )
         store.close()
 
 
