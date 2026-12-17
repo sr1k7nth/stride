@@ -4,8 +4,9 @@
 
 Stride is a frameless GTK4 app for your desktop: add tasks, tick them off, watch
 your last six months fill up, and let recurring tasks come back when they are
-next due. Everything is stored locally in SQLite — no account, no sync, no
-network.
+next due. Everything is stored locally in SQLite — no account, no cloud. An
+optional self-hostable sync server ([`server/`](server)) and an Android widget
+with the same tasks are being added; see [Mobile and sync](#mobile-and-sync).
 
 ![Stride — todo list with a completion heatmap](docs/screenshot.png)
 
@@ -41,6 +42,7 @@ network.
 - [Heatmap and streaks](#heatmap-and-streaks)
 - [Theming](#theming)
 - [Your data](#your-data)
+- [Mobile and sync](#mobile-and-sync)
 - [Command line](#command-line)
 - [Development](#development)
 - [Troubleshooting](#troubleshooting)
@@ -71,8 +73,8 @@ network.
   opens Stride on click.
 - **Single instance** — launching `stride` again toggles the window instead of
   starting a second copy.
-- **Local-only storage** — one SQLite file, plain Unix timestamps, easy to back
-  up or inspect.
+- **Local-first storage** — one SQLite file, plain Unix timestamps, easy to back
+  up or inspect. Works offline; sync is optional and self-hosted.
 - **Vague theme** — colours taken from [vague.nvim](https://github.com/vague-theme/vague.nvim);
   no gradients, no noise.
 
@@ -335,6 +337,55 @@ history, so your heatmap stays intact. Older v1 (`completed_at`) and v2
 tasks are appended to the end of the list, and the existing order is kept on
 upgrade.
 
+Sync does not change that: the desktop database stays the local source of
+truth. When the sync client lands (schema v4) it adds a task UUID, update
+timestamps and reminder fields, and keys completions by calendar day — migrated
+automatically after a backup. The server keeps its own merged copy; this file
+is never replaced by it.
+
+## Mobile and sync
+
+Goal: your Stride tasks on your phone, as a home-screen widget that stays in
+sync with the desktop, plus reminders on both sides. The server is built and
+documented; the desktop sync client and the Android app are the next phases.
+
+| Piece | State |
+|---|---|
+| Sync server (`server/`) — stdlib Python + SQLite, bearer token, full-state last-write-wins merge, reminder scheduler, ntfy/UnifiedPush publisher, `GET /healthz` | **Available now** |
+| Container image `ghcr.io/sr1k7nth/stride-server` (amd64 + arm64), Compose file, deploy guide incl. hosting on a spare Android phone | **Available now** |
+| Desktop: schema v4 (UUIDs, `updated_at`, tombstones, reminders), sync client + status, reminder bell/tray with notifications, `stride --background` autostart | Next phase |
+| Android (Kotlin + Jetpack Glance): **Today widget** 4×3 (resizable 4×2–4×4) showing the streak and 3–4 todos with the rest scrollable, tap-to-complete, quick-add, task sheet, delete confirm; **Activity widget** 4×4 mini heatmap; Room cache, WorkManager sync every 15 min, local reminder alarms, settings screen | Next phase |
+| ntfy push registration, reminder pushes, signed release APK | After that |
+
+### Try the server
+
+```sh
+cd server
+cp .env.example .env        # set STRIDE_TOKEN and STRIDE_TZ
+docker compose up -d
+curl http://127.0.0.1:8080/healthz     # {"status":"ok"}
+```
+
+Without Docker (VPS, Raspberry Pi, Termux on an Android phone):
+
+```sh
+cd server
+STRIDE_TOKEN=dev-secret STRIDE_TZ=UTC ./run.sh
+```
+
+- [`docs/sync.md`](docs/sync.md) — the protocol: wire format, merge rules,
+  reminder rules, push payloads, endpoint reference and client notes.
+- [`docs/deploy.md`](docs/deploy.md) — configuration, Compose, HTTPS/Tailscale,
+  systemd, Fly.io/Railway/Render, the spare-Android-phone runbook, push setup,
+  backups and troubleshooting.
+
+The server is one small Python process and a SQLite file, protected by a single
+bearer token. Put HTTPS in front for public hosts (Caddy or Tailscale Serve), or
+keep it on a tailnet/LAN. Reminders fire on the server for push delivery and
+locally on each device, deduplicated by a `task_uuid:occurrence` notification
+tag. There is no account system and no Postgres yet — SQLite needs a persistent
+volume or disk.
+
 ## Command line
 
 ```sh
@@ -354,20 +405,28 @@ cd linux-todo
 # Run from the source tree without installing
 PYTHONPATH=. python3 -m stride
 
-# Tests (24: store, recurrence, streaks, migration, ordering)
+# Desktop tests (24: store, recurrence, streaks, migration, ordering)
 PYTHONPATH=. python3 -m unittest discover -s tests -v
+
+# Server tests (76: validation, merge, reminders, HTTP) — stdlib only
+cd server && python3 -m unittest discover -s tests -t . -v
 ```
 
 Layout:
 
 ```
-stride/store.py     SQLite schema, recurrence math, day counts, streaks, migration, ordering
-stride/heatmap.py   cairo heatmap widget (hover, click, pulse)
-stride/app.py       GTK4 window, task lists, rename, drag-to-reorder, --count CLI
-stride/style.css    Vague palette and widget styling
-tests/              24 unit tests (store, recurrence, streaks, migration, drop order)
-integrations/       niri snippet, DMS plugin, desktop entry, icon
-install.sh          per-user installer
+stride/store.py       SQLite schema, recurrence math, day counts, streaks, migration, ordering
+stride/heatmap.py     cairo heatmap widget (hover, click, pulse)
+stride/app.py         GTK4 window, task lists, rename, drag-to-reorder, --count CLI
+stride/style.css      Vague palette and widget styling
+tests/                24 desktop unit tests (store, recurrence, streaks, migration, drop order)
+server/               self-hostable sync server: stdlib Python + SQLite, Dockerfile, Compose
+server/tests/         76 server unit tests (protocol, merge, reminders, HTTP)
+docs/sync.md          sync protocol, merge rules, reminder rules, push, endpoints
+docs/deploy.md        deployment guide (Compose, VPS, PaaS, spare phone, ntfy, backups)
+.github/workflows/    CI: server tests, multi-arch image to GHCR
+integrations/         niri snippet, DMS plugin, desktop entry, icon
+install.sh            per-user installer
 ```
 
 To use a throwaway database, point `XDG_DATA_HOME` somewhere else:
@@ -438,6 +497,11 @@ Your history stays in `~/.local/share/stride/stride.db` until you delete it too.
   **[PyGObject](https://pygobject.gnome.org/)** — UI toolkit and bindings.
 - **[PyCairo](https://pycairo.readthedocs.io/)** — heatmap drawing.
 - **[SQLite](https://sqlite.org/)** — storage.
+- **[ntfy](https://ntfy.sh)** and
+  **[UnifiedPush](https://unifiedpush.org)** — push delivery for the Android
+  widget and its reminders.
+- **[Tailscale](https://tailscale.com)** — optional private networking for the
+  self-hosted server.
 - **[Material Symbols](https://fonts.google.com/icons)** — the `checklist` icon
   in the bar.
 

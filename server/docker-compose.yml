@@ -1,0 +1,22 @@
+services:
+  stride-server:
+    image: ghcr.io/sr1k7nth/stride-server:latest
+    build: .
+    restart: unless-stopped
+    environment:
+      # Overrides anything in .env: inside the container the server always
+      # listens on 8080 and keeps its database on the /data volume.
+      STRIDE_DB: /data/stride.db
+      STRIDE_HOST: 0.0.0.0
+      STRIDE_PORT: "8080"
+    env_file:
+      - .env
+    ports:
+      # 127.0.0.1 by default: put a reverse proxy or `tailscale serve` in front.
+      # Set STRIDE_BIND=0.0.0.0 to publish it on the LAN / tailnet directly.
+      - "${STRIDE_BIND:-127.0.0.1}:${STRIDE_HOST_PORT:-8080}:8080"
+    volumes:
+      - stride-data:/data
+
+volumes:
+  stride-data:
