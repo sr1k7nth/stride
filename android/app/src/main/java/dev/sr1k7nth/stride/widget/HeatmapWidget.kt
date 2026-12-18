@@ -17,6 +17,7 @@ import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.fillMaxSize
@@ -24,6 +25,7 @@ import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
+import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.unit.ColorProvider
@@ -40,7 +42,8 @@ private data class HeatmapData(
     val total: Int,
 )
 
-/** 4x4 widget: the last twelve weeks of completions, Monday-first. */
+/** The last twelve weeks of completions, Monday-first. Adapts to whatever cell
+ *  size the launcher hands it; the grid centers in the leftover space. */
 class HeatmapWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
 
@@ -69,7 +72,16 @@ class HeatmapWidget : GlanceAppWidget() {
 @Composable
 private fun HeatmapContent(data: HeatmapData) {
     val width = LocalSize.current.width
-    val cell: Dp = if (width.value <= 0f) 14.dp else ((width - 28.dp) / 12f).coerceIn(8.dp, 19.dp)
+    val height = LocalSize.current.height
+    // Fixed vertical cost: outer padding 24 + header 24 + two dividers 22 + footer 20.
+    val gridBudget: Dp = if (height.value <= 0f) 150.dp else (height - 90.dp).coerceAtLeast(42.dp)
+    val cell: Dp = if (width.value <= 0f) {
+        14.dp
+    } else {
+        val fromWidth = (width - 28.dp).value / 12f
+        val fromHeight = (gridBudget - 21.dp).value / 7f // -21dp accounts for the 3dp row gaps
+        kotlin.math.min(fromWidth, fromHeight).coerceIn(8f, 24f).dp
+    }
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
@@ -106,27 +118,30 @@ private fun HeatmapContent(data: HeatmapData) {
                 .height(1.dp)
                 .background(VAGUE_LINE),
         ) {}
-        Column(modifier = GlanceModifier.fillMaxWidth()) {
-            for (day in 0 until 7) {
-                Row(
-                    modifier = GlanceModifier.fillMaxWidth().height(cell + 3.dp),
-                    verticalAlignment = Alignment.Vertical.CenterVertically,
-                ) {
-                    for (week in 0 until 12) {
-                        val date = data.cells[week][day].first
-                        val count = data.cells[week][day].second
-                        androidx.glance.layout.Box(
-                            modifier = GlanceModifier
-                                .size(cell)
-                                .padding(1.dp)
-                                .cornerRadius(2.dp)
-                                .background(heatColor(count))
-                                .clickable(
-                                    actionStartActivity<MainActivity>(
-                                        actionParametersOf(DAY_KEY to date.toString())
-                                    )
-                                ),
-                        ) {}
+        Box(
+            modifier = GlanceModifier
+                .fillMaxWidth()
+                .defaultWeight(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(modifier = GlanceModifier.width((cell.value * 12).dp)) {
+                for (day in 0 until 7) {
+                    // RemoteViews rows hold at most 10 children, so each week-row is
+                    // two half-rows of six cells side by side.
+                    Row(
+                        modifier = GlanceModifier.height(cell + 3.dp),
+                        verticalAlignment = Alignment.Vertical.CenterVertically,
+                    ) {
+                        Row(modifier = GlanceModifier.width((cell.value * 6).dp).height(cell)) {
+                            for (week in 0 until 6) {
+                                HeatCell(data, day, week, cell)
+                            }
+                        }
+                        Row(modifier = GlanceModifier.width((cell.value * 6).dp).height(cell)) {
+                            for (week in 6 until 12) {
+                                HeatCell(data, day, week, cell)
+                            }
+                        }
                     }
                 }
             }
@@ -172,6 +187,24 @@ private fun heatColor(count: Int) = when {
     count == 2 -> androidx.compose.ui.graphics.Color(0xFF5D824B)
     count <= 4 -> androidx.compose.ui.graphics.Color(0xFF7DA95E)
     else -> VAGUE_HEAT
+}
+
+@Composable
+private fun HeatCell(data: HeatmapData, day: Int, week: Int, cell: Dp) {
+    val date = data.cells[week][day].first
+    val count = data.cells[week][day].second
+    Box(
+        modifier = GlanceModifier
+            .size(cell)
+            .padding(1.dp)
+            .cornerRadius(2.dp)
+            .background(heatColor(count))
+            .clickable(
+                actionStartActivity<MainActivity>(
+                    actionParametersOf(DAY_KEY to date.toString())
+                )
+            ),
+    ) {}
 }
 
 class HeatmapWidgetReceiver : GlanceAppWidgetReceiver() {
