@@ -117,34 +117,34 @@ private fun TodayContent(data: TodayData) {
     val listHeight: Dp = if (height.value <= 0f) {
         110.dp
     } else {
-        (height - 86.dp).coerceAtLeast(28.dp)
+        (height - 96.dp).coerceAtLeast(34.dp)
     }
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
             .background(VAGUE_RAISED)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Row(
-            modifier = GlanceModifier.fillMaxWidth().height(28.dp),
+            modifier = GlanceModifier.fillMaxWidth().height(30.dp),
             verticalAlignment = Alignment.Vertical.CenterVertically,
         ) {
-            Text("Stride", style = textStyle(VAGUE_ACCENT, 15, FontWeight.Bold))
+            Text("Stride", style = textStyle(VAGUE_ACCENT, 18, FontWeight.Bold))
             Text(
                 "  ${data.dateLabel}",
                 modifier = GlanceModifier.defaultWeight(),
-                style = textStyle(VAGUE_DIM, 10),
+                style = textStyle(VAGUE_DIM, 12),
                 maxLines = 1,
             )
             if (data.currentStreak > 0) {
                 Box(
                     modifier = GlanceModifier
-                        .padding(start = 6.dp)
-                        .cornerRadius(8.dp)
+                        .padding(start = 8.dp)
+                        .cornerRadius(9.dp)
                         .background(Color(0x2E9ED474))
-                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
                 ) {
-                    Text("${data.currentStreak}d", style = textStyle(VAGUE_HEAT, 10, FontWeight.Medium))
+                    Text("${data.currentStreak}d", style = textStyle(VAGUE_HEAT, 12, FontWeight.Medium))
                 }
             }
         }
@@ -154,24 +154,36 @@ private fun TodayContent(data: TodayData) {
                 modifier = GlanceModifier.fillMaxWidth().height(listHeight),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("Nothing due — enjoy the quiet.", style = textStyle(VAGUE_DIM, 11))
+                Text("Nothing due — enjoy the quiet.", style = textStyle(VAGUE_DIM, 14))
             }
         } else {
-            LazyColumn(modifier = GlanceModifier.fillMaxWidth().height(listHeight)) {
-                items(data.tasks, itemId = { it.task.uuid.hashCode().toLong() }) { open ->
-                    TodayRow(open)
+            // Center the list block vertically when the widget is taller than the
+            // content; scroll only when the list overflows the available space.
+            val natural = (data.tasks.size * 34).dp
+            Box(
+                modifier = GlanceModifier.fillMaxWidth().height(listHeight),
+                contentAlignment = Alignment.Center,
+            ) {
+                LazyColumn(
+                    modifier = GlanceModifier
+                        .fillMaxWidth()
+                        .height(natural.coerceIn(34.dp, listHeight)),
+                ) {
+                    items(data.tasks, itemId = { it.task.uuid.hashCode().toLong() }) { open ->
+                        TodayRow(open)
+                    }
                 }
             }
         }
         HairlineDivider()
         Row(
-            modifier = GlanceModifier.fillMaxWidth().height(28.dp),
+            modifier = GlanceModifier.fillMaxWidth().height(30.dp),
             verticalAlignment = Alignment.Vertical.CenterVertically,
         ) {
             Text(
                 "${data.dueCount} due · ${data.doneToday} done",
                 modifier = GlanceModifier.defaultWeight(),
-                style = textStyle(VAGUE_DIM, 10),
+                style = textStyle(VAGUE_DIM, 12),
                 maxLines = 1,
             )
             Text(
@@ -179,14 +191,14 @@ private fun TodayContent(data: TodayData) {
                 modifier = GlanceModifier
                     .padding(horizontal = 8.dp)
                     .clickable(actionStartActivity<MainActivity>(actionParametersOf(QUICK_ADD to true))),
-                style = textStyle(VAGUE_ACCENT, 11, FontWeight.Medium),
+                style = textStyle(VAGUE_ACCENT, 13, FontWeight.Medium),
             )
             Text(
                 "Open",
                 modifier = GlanceModifier
                     .padding(start = 4.dp, end = 2.dp)
                     .clickable(actionStartActivity<MainActivity>()),
-                style = textStyle(VAGUE_DIM, 10),
+                style = textStyle(VAGUE_DIM, 12),
             )
         }
     }
@@ -208,13 +220,13 @@ private fun TodayRow(open: OpenTask) {
     val today = LocalDate.now()
     val late = open.isOverdue(today)
     Row(
-        modifier = GlanceModifier.fillMaxWidth().height(30.dp).padding(horizontal = 2.dp),
+        modifier = GlanceModifier.fillMaxWidth().height(34.dp).padding(horizontal = 2.dp),
         verticalAlignment = Alignment.Vertical.CenterVertically,
     ) {
         Box(
             modifier = GlanceModifier
-                .size(18.dp)
-                .cornerRadius(10.dp)
+                .size(20.dp)
+                .cornerRadius(11.dp)
                 .background(if (open.completedToday) VAGUE_HEAT else VAGUE_LINE)
                 .clickable(
                     actionRunCallback<ToggleTaskAction>(
@@ -224,38 +236,38 @@ private fun TodayRow(open: OpenTask) {
             contentAlignment = Alignment.Center,
         ) {
             if (open.completedToday) {
-                Text("✓", style = textStyle(VAGUE_BG, 11, FontWeight.Bold))
+                Text("✓", style = textStyle(VAGUE_BG, 13, FontWeight.Bold))
             }
         }
         Text(
             open.task.title,
             modifier = GlanceModifier
                 .defaultWeight()
-                .padding(start = 8.dp)
+                .padding(start = 9.dp)
                 .clickable(
                     actionStartActivity<MainActivity>(
                         actionParametersOf(EDIT_UUID to open.task.uuid),
                     )
                 ),
-            style = textStyle(if (late) VAGUE_LATE else VAGUE_TEXT, 12),
+            style = textStyle(if (late) VAGUE_LATE else VAGUE_TEXT, 14),
             maxLines = 1,
         )
         Text(
             relativeDay(open.dueDay, today),
-            modifier = GlanceModifier.padding(start = 4.dp),
-            style = textStyle(if (late) VAGUE_LATE else VAGUE_DIM, 9),
+            modifier = GlanceModifier.padding(start = 5.dp),
+            style = textStyle(if (late) VAGUE_LATE else VAGUE_DIM, 11),
             maxLines = 1,
         )
         Text(
             "×",
             modifier = GlanceModifier
-                .padding(start = 6.dp, end = 1.dp)
+                .padding(start = 7.dp, end = 2.dp)
                 .clickable(
                     actionRunCallback<DeleteTaskAction>(
                         actionParametersOf(TASK_UUID to open.task.uuid),
                     )
                 ),
-            style = textStyle(VAGUE_DIM, 12),
+            style = textStyle(VAGUE_DIM, 14),
         )
     }
 }
