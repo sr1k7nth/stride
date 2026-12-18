@@ -69,22 +69,43 @@ class HeatmapWidget : GlanceAppWidget() {
 @Composable
 private fun HeatmapContent(data: HeatmapData) {
     val width = LocalSize.current.width
-    val cell: Dp = if (width.value <= 0f) 13.dp else ((width - 22.dp) / 12f).coerceIn(7.dp, 17.dp)
+    val cell: Dp = if (width.value <= 0f) 13.dp else ((width - 28.dp) / 12f).coerceIn(7.dp, 17.dp)
     Column(
-        modifier = GlanceModifier.fillMaxSize().background(VAGUE_BG).padding(8.dp),
+        modifier = GlanceModifier
+            .fillMaxSize()
+            .background(VAGUE_RAISED)
+            .padding(12.dp),
     ) {
         Row(
-            modifier = GlanceModifier.fillMaxWidth().height(22.dp),
+            modifier = GlanceModifier.fillMaxWidth().height(24.dp),
             verticalAlignment = Alignment.Vertical.CenterVertically,
         ) {
-            Text("Stride", style = textStyle(VAGUE_ACCENT, 13, FontWeight.Bold))
+            Text("Stride", style = textStyle(VAGUE_ACCENT, 14, FontWeight.Bold))
             Text(
                 "  twelve weeks",
                 modifier = GlanceModifier.defaultWeight(),
                 style = textStyle(VAGUE_DIM, 10),
+                maxLines = 1,
             )
-            Text("${data.total} done", style = textStyle(VAGUE_HEAT, 10, FontWeight.Medium))
+            if (data.total > 0) {
+                androidx.glance.layout.Box(
+                    modifier = GlanceModifier
+                        .padding(start = 6.dp)
+                        .cornerRadius(8.dp)
+                        .background(androidx.compose.ui.graphics.Color(0x2E9ED474))
+                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                ) {
+                    Text("${data.total} done", style = textStyle(VAGUE_HEAT, 10, FontWeight.Medium))
+                }
+            }
         }
+        androidx.glance.layout.Box(
+            modifier = GlanceModifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp)
+                .height(1.dp)
+                .background(VAGUE_LINE),
+        ) {}
         Column(modifier = GlanceModifier.fillMaxWidth()) {
             for (day in 0 until 7) {
                 Row(
@@ -110,14 +131,22 @@ private fun HeatmapContent(data: HeatmapData) {
                 }
             }
         }
+        androidx.glance.layout.Box(
+            modifier = GlanceModifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp)
+                .height(1.dp)
+                .background(VAGUE_LINE),
+        ) {}
         Row(
-            modifier = GlanceModifier.fillMaxWidth().height(20.dp),
+            modifier = GlanceModifier.fillMaxWidth().height(18.dp),
             verticalAlignment = Alignment.Vertical.CenterVertically,
         ) {
             Text(
                 "current ${data.currentStreak}d · best ${data.bestStreak}d",
                 modifier = GlanceModifier.defaultWeight(),
                 style = textStyle(VAGUE_DIM, 9),
+                maxLines = 1,
             )
             Text(
                 "less",
@@ -126,13 +155,13 @@ private fun HeatmapContent(data: HeatmapData) {
             for (count in 0..4) {
                 androidx.glance.layout.Box(
                     modifier = GlanceModifier
-                        .padding(start = 2.dp)
-                        .size(7.dp)
-                        .cornerRadius(1.dp)
+                        .padding(start = 3.dp)
+                        .size(8.dp)
+                        .cornerRadius(2.dp)
                         .background(heatColor(count)),
                 ) {}
             }
-            Text("more", modifier = GlanceModifier.padding(start = 2.dp), style = textStyle(VAGUE_DIM, 8))
+            Text("more", modifier = GlanceModifier.padding(start = 4.dp), style = textStyle(VAGUE_DIM, 8))
         }
     }
 }
