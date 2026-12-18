@@ -258,5 +258,85 @@ class StoreTest(unittest.TestCase):
         store.close()
 
 
+    def test_migrates_v3_to_v4(self):
+        path = Path(self.tmp.name) / "v3.db"
+        conn = sqlite3.connect(path)
+        conn.executescript(
+            """
+            CREATE TABLE tasks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                deleted_at INTEGER,
+                done_at INTEGER,
+                recurrence TEXT,
+                position INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE completions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                task_id INTEGER NOT NULL,
+                completed_at INTEGER NOT NULL
+            );
+            """
+        )
+        day = date(2026, 12, 2)
+        conn.execute(
+            "INSERT INTO tasks (title, created_at, recurrence, position) VALUES ('daily', ?, 'daily', 0)",
+            (ts(day, 8),),
+        )
+        conn.execute(
+            "INSERT INTO tasks (title, created_at, done_at, position) VALUES ('oneoff', ?, ?, 1)",
+            (ts(day, 8), ts(day, 11)),
+        )
+        # Two completions on the same local day for the daily task: the
+        # migration keeps one row per (task, day).
+        for hour in (9, 10):
+            conn.execute(
+                "INSERT INTO completions (task_id, completed_at) VALUES (1, ?)",
+                (ts(day, hour),),
+            )
+        conn.commit()
+        conn.close()
+
+        store = Store(path)
+        self.assertEqual(store.get_meta("schema_version"), "4")
+        backups = list(path.parent.glob("v3.db.bak-pre-v4-*"))
+        self.assertEqual(len(backups), 1)
+        rows = store._rows()
+        self.assertEqual([t.title for t in rows], ["daily", "oneoff"])
+        self.assertTrue(all(t.uuid for t in rows))
+        self.assertEqual(len({t.uuid for t in rows}), 2)
+        self.assertGreaterEqual(rows[0].updated_at, ts(day, 10) * 1000)
+        self.assertGreaterEqual(rows[1].updated_at, ts(day, 11) * 1000)
+        self.assertEqual(store.task_by_uuid(rows[0].uuid).title, "daily")
+        counts = store.conn.execute(
+            "SELECT task_id, day, COUNT(*) AS n FROM completions GROUP BY task_id, day"
+        ).fetchall()
+        self.assertEqual([(r["task_id"], r["day"], r["n"]) for r in counts], [(1, day.isoformat(), 1)])
+        self.assertEqual(store.daily_counts(), {day: 1})
+        snapshot = store.export_snapshot()
+        self.assertEqual({t["title"] for t in snapshot["tasks"]}, {"daily", "oneoff"})
+        self.assertEqual(snapshot["completions"][0]["day"], day.isoformat())
+        self.assertIsNone(snapshot["tasks"][0]["reminder_time"])
+
+        # Reopening is a no-op: same identities, no second backup.
+        first_uuid = rows[0].uuid
+        store.close()
+        store = Store(path)
+        self.assertEqual(store._rows()[0].uuid, first_uuid)
+        self.assertEqual(len(list(path.parent.glob("v3.db.bak-pre-v4-*"))), 1)
+        store.close()
+
+    def test_v4_multi_day_completions_survive(self):
+        day = date(2026, 12, 2)
+        task = self.store.add("Read", when=ts(day, 8))
+        self.store.complete(task.id, when=ts(day, 9))
+        self.store.complete(task.id, when=ts(day + timedelta(days=1), 9))
+        self.assertEqual(
+            self.store.daily_counts(), {day: 1, day + timedelta(days=1): 1}
+        )
+        self.assertEqual(len(self.store.export_snapshot()["completions"]), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

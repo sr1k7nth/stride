@@ -108,8 +108,8 @@ Tailscale installed and connected to the same tailnet.
 **Plain HTTP over the tailnet or LAN** is fine when WireGuard (Tailscale) or
 your own network already encrypts it, for example a server on a phone
 (see below) or a Raspberry Pi reachable only at `http://192.168.x.y:8080`.
-The Android widget is being built to allow cleartext HTTP for these private
-addresses.
+The Android app allows cleartext HTTP for these private
+addresses (`android:usesCleartextTraffic="true"` in its manifest).
 
 ## Plain process (VPS, home server, systemd)
 
@@ -294,7 +294,7 @@ server is stdlib-only, so it runs as a plain Termux process.
    `http://100.x.y.z:8080` — encrypted by WireGuard, no ports opened, works on
    mobile data and Wi-Fi alike. Install Tailscale on the desktop and on the
    phone that runs the widget too.
-7. **In the app (when the Android widget is built):** Settings → server URL
+7. **In the Android app:** Settings → server URL
    `http://<phone-name>.<tailnet>.ts.net:8080`, paste the token, *Test
    connection*, *Sync now*. Plain `http://` is expected here; the tailnet
    encrypts the link.

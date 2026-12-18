@@ -1,21 +1,21 @@
 # Stride sync protocol (v1)
 
 Stride's desktop app keeps working offline from a local SQLite file. The sync
-server in [`server/`](../server) lets a phone (currently the Android widget
-being built) and the desktop stay on the same set of tasks and completions, and
+server in [`server/`](../server) lets the Android app in [`android/`](../android)
+and the desktop app stay on the same set of tasks and completions, and
 delivers reminders to the phone through UnifiedPush/ntfy.
 
 This document is the contract between the server, the desktop sync client and
-the Android app. It describes **what the server implements today** as well as
-the client-side rules (schema v4, local alarms, push handling) that the desktop
-and Android phases will follow.
+the Android app. All three implement it: the server endpoints and scheduler,
+the desktop client with schema v4, and the Android client with local alarms
+and push handling.
 
 - Server: stdlib-only Python 3.9+, SQLite, single user, bearer token.
 - Transport: HTTP/1.1 with JSON bodies. Put HTTPS in front in production (a
   reverse proxy or Tailscale Serve); over a tailnet, WireGuard already encrypts
   the traffic.
-- Status: the server and everything in these endpoints are implemented and
-  tested. Desktop and Android clients land in later phases.
+- Status: implemented and tested in the server (76 tests), the desktop client
+  (53 tests) and the Android app (11 unit tests).
 
 ## Contents
 
@@ -323,7 +323,8 @@ unauthenticated.
 
 ## Client notes
 
-Planned schema v4 migration on the desktop (and the Room schema on Android):
+Schema v4 on the desktop (and the Android SQLite cache, which mirrors the same
+columns):
 
 - `tasks`: add `uuid`, `updated_at`, `reminder_time`, `reminder_date`; existing
   `done_at`/`deleted_at` stay and get an `updated_at` bump when changed. The

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Stride</string>
+
+    <string name="widget_today_label">Stride Today</string>
+    <string name="widget_today_description">Today\'s tasks with a streak badge. Tick, add, edit or delete without opening the app.</string>
+    <string name="widget_heatmap_label">Stride Heatmap</string>
+    <string name="widget_heatmap_description">Last twelve weeks of completed tasks.</string>
+
+    <string name="notification_channel_reminders">Reminders</string>
+    <string name="notification_channel_reminders_description">Reminders for tasks in Stride</string>
+</resources>

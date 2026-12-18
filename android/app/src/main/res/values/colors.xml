@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="vague_bg">#141415</color>
+    <color name="vague_raised">#1c1c24</color>
+    <color name="vague_raised_hi">#22222c</color>
+    <color name="vague_line">#252530</color>
+    <color name="vague_text">#cdcdcd</color>
+    <color name="vague_dim">#878787</color>
+    <color name="vague_faint">#606079</color>
+    <color name="vague_accent">#b4d4cf</color>
+    <color name="vague_heat">#9ed474</color>
+    <color name="vague_late">#d8647e</color>
+    <color name="ic_launcher_background">#141415</color>
+</resources>

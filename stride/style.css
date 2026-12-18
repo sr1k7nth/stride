@@ -389,3 +389,113 @@ separator.rule {
   color: @faint;
   margin: 0 2px 1px 2px;
 }
+
+/* -------------------------------------------------------------------- sync */
+
+button.sync-pill {
+  padding: 2px 8px;
+  min-height: 20px;
+  border-radius: 999px;
+  background: rgba(158, 212, 116, 0.12);
+  color: #cfe6ba;
+}
+
+button.sync-pill label {
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+button.sync-pill:hover {
+  background: rgba(158, 212, 116, 0.22);
+}
+
+button.sync-pill.syncing {
+  background: rgba(180, 212, 207, 0.12);
+  color: @accent;
+}
+
+button.sync-pill.error {
+  background: rgba(216, 100, 126, 0.16);
+  color: @late;
+}
+
+.sync-tray {
+  background: @raised;
+  border: 1px solid @line;
+  border-radius: 10px;
+  padding: 9px 10px;
+}
+
+entry.tray-input {
+  background: @raised_hi;
+  border: 1px solid @line;
+  border-radius: 7px;
+  padding: 4px 8px;
+  min-height: 22px;
+  color: @text;
+  caret-color: @accent;
+  box-shadow: none;
+}
+
+entry.tray-input:focus {
+  border-color: @accent;
+  box-shadow: none;
+}
+
+.tray-status {
+  font-size: 10.5px;
+  color: @faint;
+}
+
+.tray-status.late {
+  color: @late;
+}
+
+button.chip-button.primary {
+  background: rgba(180, 212, 207, 0.16);
+  border-color: rgba(180, 212, 207, 0.45);
+  color: #d6ece8;
+}
+
+button.chip-button.primary:hover {
+  background: rgba(180, 212, 207, 0.26);
+}
+
+/* --------------------------------------------------------------- reminders */
+
+button.bell-button {
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  color: @faint;
+}
+
+button.bell-button:hover {
+  color: @text;
+  background: transparent;
+}
+
+button.bell-button.has-reminder {
+  color: @accent;
+}
+
+.reminder-editor {
+  margin: 4px 2px 8px 26px;
+  padding: 8px 10px;
+  background: @raised;
+  border: 1px solid @line;
+  border-radius: 10px;
+}
+
+.reminder-editor label {
+  font-size: 11px;
+  color: @faint;
+}
+
+.reminder-error {
+  font-size: 11px;
+  color: @late;
+}

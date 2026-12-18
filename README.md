@@ -5,8 +5,9 @@
 Stride is a frameless GTK4 app for your desktop: add tasks, tick them off, watch
 your last six months fill up, and let recurring tasks come back when they are
 next due. Everything is stored locally in SQLite — no account, no cloud. An
-optional self-hostable sync server ([`server/`](server)) and an Android widget
-with the same tasks are being added; see [Mobile and sync](#mobile-and-sync).
+optional self-hostable sync server ([`server/`](server)) and an Android app
+with home-screen widgets ([`android/`](android)) keep your tasks, completions
+and reminders in step across devices; see [Mobile and sync](#mobile-and-sync).
 
 ![Stride — todo list with a completion heatmap](docs/screenshot.png)
 
@@ -73,10 +74,23 @@ with the same tasks are being added; see [Mobile and sync](#mobile-and-sync).
   opens Stride on click.
 - **Single instance** — launching `stride` again toggles the window instead of
   starting a second copy.
+- **Reminders** — click the bell on a task to set an inline reminder. Recurring
+  tasks ring at that time on every due day; one-off tasks ring once on the
+  chosen date. Notifications use the system notification daemon and also fire
+  when the window is hidden in `--background` mode.
+- **Optional sync** — connect the self-hosted server from the inline sync tray
+  (URL, bearer token, interval, Test connection, Sync now). The header pill
+  shows `synced HH:MM`, `syncing…`, `sync offline` or `Sync settings…`. Edits
+  sync a moment later, on start and on a timer; see
+  [Mobile and sync](#mobile-and-sync).
+- **Android app & widgets** — the Kotlin + Jetpack Glance app in
+  [`android/`](android) has a resizable Today widget and a 4×4 12-week heatmap
+  widget, the same tasks and completions, local reminder alarms, 15-minute
+  background sync and UnifiedPush/ntfy support.
 - **Local-first storage** — one SQLite file, plain Unix timestamps, easy to back
   up or inspect. Works offline; sync is optional and self-hosted.
 - **Vague theme** — colours taken from [vague.nvim](https://github.com/vague-theme/vague.nvim);
-  no gradients, no noise.
+  no gradients, no noise. The Android app and widgets use the same palette.
 
 ## Supported environments
 
@@ -119,6 +133,9 @@ sudo apt install python3-gi gir1.2-gtk-4.0 python3-cairo
 > **Using a virtualenv?** Create it with `--system-site-packages` so PyGObject
 > and GTK's typelibs remain visible:
 > `python3 -m venv --system-site-packages .venv`
+
+Building the optional Android app needs JDK 17 and Android SDK platform 35
+(with build-tools 35); see [Android app](#android-app).
 
 Optional, only for the bar button and niri extras:
 
@@ -248,6 +265,8 @@ compositor/WM rules.
 | Rename a task | Click the pencil, edit, <kbd>Enter</kbd> saves, <kbd>Esc</kbd> cancels |
 | Reorder tasks | Drag the handle on the left of a row and drop it on another row |
 | Delete a task | Hover the row, click the × |
+| Set / clear a reminder | Click the bell on a row; enter a time (and date for a one-off), then Set or Remove |
+| Sync now / Sync settings | Header sync pill, or ⋮ → Sync now / Sync settings… |
 | Focus the input | <kbd>Ctrl</kbd>+<kbd>N</kbd> |
 | Open the data folder | <kbd>Ctrl</kbd>+<kbd>D</kbd> or ⋮ → Open data folder |
 | Quit completely | <kbd>Ctrl</kbd>+<kbd>Q</kbd> or ⋮ → Quit Stride |
@@ -255,6 +274,86 @@ compositor/WM rules.
 
 Closing with × or <kbd>Esc</kbd> only hides the window — Stride stays running so
 the bar count and single-instance toggle keep working.
+
+### Reminders (desktop)
+
+Click the bell button on any row. An inline editor opens under the row (no
+popover): enter a 24-hour `HH:MM` time; one-off tasks also need a `YYYY-MM-DD`
+date. `Set` saves, `Remove` clears, `Cancel` or <kbd>Esc</kbd> closes. A task
+with a reminder shows a filled accent bell and the time at the end of its hint.
+
+- **Recurring tasks** ring at the chosen time on every due day until completed
+  for that day.
+- **One-off tasks** ring once at the chosen date and time; if the machine was
+  asleep, the reminder catches up for 24 hours.
+- A task created after the scheduled moment never fires for that occurrence.
+- The local scheduler ticks every 15 seconds, on startup and after each sync.
+  Sent reminders are recorded in `reminder_log` so each occurrence is shown at
+  most once (even if a push also arrives with the same tag).
+- Notifications use `Gio.Notification` via GTK; clicking one calls `app.show`
+  and presents the window. The notification id is
+  `stride:<task_uuid>:<occurrence>` (with `:` replaced by `-` in the GNotification
+  id, where required by the spec).
+
+### Sync (desktop)
+
+Open **Sync settings…** from the header pill or the ⋮ menu. The inline tray has:
+
+| Field | Notes |
+| --- | --- |
+| Server URL | Base URL such as `https://stride.example.org` or `http://100.x.y.z:8080`; a trailing `/api/v1` is stripped |
+| Bearer token | `STRIDE_TOKEN` configured on the server |
+| Interval | Seconds, 15–3600 (default 60) |
+| Test connection | Calls `GET /api/v1/ping` and reports the server version |
+| Save / Forget | Saves config or clears URL, token and interval |
+
+The header pill shows sync state: `syncing…`, `synced HH:MM`, `sync offline`
+(with the error in the tray), or `Sync settings…` when not configured. Stride
+syncs on startup, 1.2 seconds after a local edit, on the interval, and from
+**Sync now**. Network calls run on a worker thread; the database is only
+touched on the main loop. Last-write-wins merges by `(updated_at, device_id)`
+with tombstones, and the server's merged snapshot is authoritative. The sync
+protocol and reminder rules are documented in [`docs/sync.md`](docs/sync.md).
+
+### Run in the background / autostart
+
+```sh
+stride --background
+```
+
+Starts Stride hidden: the window is created but not shown, while the sync
+timer, debounced sync after edits, reminder scheduler and notification actions
+keep running. Launching `stride` again (or clicking a reminder notification)
+shows the window. A simple XDG autostart entry:
+
+```ini
+# ~/.config/autostart/stride.desktop
+[Desktop Entry]
+Type=Application
+Name=Stride
+Exec=env PYTHONPATH=/path/to/stride python3 -m stride --background
+Icon=dev.sr1k7nth.Stride
+Terminal=false
+X-GNOME-Autostart-enabled=true
+```
+
+Or with systemd user services:
+
+```ini
+# ~/.config/systemd/user/stride.service
+[Unit]
+Description=Stride todo widget
+
+[Service]
+Type=simple
+Environment=PYTHONPATH=/path/to/stride
+ExecStart=/usr/bin/python3 -m stride --background
+Restart=on-failure
+WantedBy=default.target
+```
+
+Then `systemctl --user enable --now stride.service`. Use `XDG_DATA_HOME` in the
+environment if you run Stride against a non-default data directory.
 
 ## Repeat rules
 
@@ -305,8 +404,13 @@ Current [Vague](https://github.com/vague-theme/vague.nvim) mapping:
 | Heatmap green | — | `#9ed474` |
 | Overdue / late | `error` | `#d8647e` |
 
-To retheme, edit the hex values in both files and restart Stride. The desktop
-icon (`integrations/dev.sr1k7nth.Stride.svg`) uses the same colours.
+To retheme, edit the hex values in both desktop files and restart Stride. The
+desktop icon (`integrations/dev.sr1k7nth.Stride.svg`) uses the same colours.
+The Android app mirrors the palette in
+[`ui/StrideTheme.kt`](android/app/src/main/java/dev/sr1k7nth/stride/ui/StrideTheme.kt),
+the Glance widget colours in
+[`widget/TodayWidget.kt`](android/app/src/main/java/dev/sr1k7nth/stride/widget/TodayWidget.kt),
+and the launcher/notification resources in `android/app/src/main/res/values/`.
 
 The window size and floating position are set by `default-column-width` /
 `default-window-height` in the niri rule, and by `set_default_size(400, 660)` in
@@ -324,38 +428,121 @@ The window size and floating position are set by `default-column-width` /
 sqlite3 ~/.local/share/stride/stride.db
 ```
 
-Schema (version 3):
+Schema (version 4):
 
-- `tasks` — `id`, `title`, `created_at`, `deleted_at`, `done_at`, `recurrence`,
-  `position` (manual order within the due/upcoming groups)
-- `completions` — `id`, `task_id`, `completed_at` (one row per recurring completion)
-- `meta` — schema version / bookkeeping
+- `tasks` — `id`, `uuid`, `title`, `created_at`, `updated_at`, `deleted_at`,
+  `done_at`, `recurrence`, `position` (manual order), `reminder_time`
+  (`HH:MM` or null), `reminder_date` (`YYYY-MM-DD`, one-off tasks only)
+- `completions` — `id`, `task_id`, `day` (`YYYY-MM-DD` local date),
+  `completed_at`, `updated_at`, `deleted_at`; unique per `(task_id, day)`.
+  Un-ticking a day keeps a tombstone so it propagates through sync.
+- `reminder_log` — `task_uuid`, `occurrence`, `fired_at`; local dedupe for
+  reminder notifications, never synced
+- `meta` — schema version, `device_id`, sync config (`sync_url`, `sync_token`,
+  `sync_interval`, `sync_enabled`) and status (`last_sync_ms`, `last_sync_error`)
 
-Back up by copying the file. Deleting a task hides it but keeps its completion
-history, so your heatmap stays intact. Older v1 (`completed_at`) and v2
-(no `position`) databases are migrated automatically on first launch; new
-tasks are appended to the end of the list, and the existing order is kept on
-upgrade.
+Back up by copying the file. Deleting a task writes a tombstone; completion
+history stays so the heatmap stays intact. Older v1 (`completed_at`), v2
+(no `position`) and v3 databases are migrated automatically on first launch;
+the v3→v4 migration first writes a backup next to the database
+(`stride.db.bak-pre-v4-<timestamp>`), assigns UUIDs and update timestamps, adds
+reminder fields, and deduplicates completions that fall on the same local day.
+New tasks are appended to the end of the list, and the existing order is kept
+on upgrade.
 
-Sync does not change that: the desktop database stays the local source of
-truth. When the sync client lands (schema v4) it adds a task UUID, update
-timestamps and reminder fields, and keys completions by calendar day — migrated
-automatically after a backup. The server keeps its own merged copy; this file
-is never replaced by it.
+Sync does not replace that: the desktop database remains the local source of
+truth and works offline. The sync client exports the whole state, sends it to
+the server, and applies the returned merged snapshot, keeping any local edit
+made while the request was in flight. The server keeps its own merged copy;
+the local SQLite file is never replaced wholesale.
 
 ## Mobile and sync
 
-Goal: your Stride tasks on your phone, as a home-screen widget that stays in
-sync with the desktop, plus reminders on both sides. The server is built and
-documented; the desktop sync client and the Android app are the next phases.
+Your Stride tasks, completions and reminders on your phone as home-screen
+widgets, kept in sync with the desktop through a self-hosted server.
 
 | Piece | State |
 |---|---|
-| Sync server (`server/`) — stdlib Python + SQLite, bearer token, full-state last-write-wins merge, reminder scheduler, ntfy/UnifiedPush publisher, `GET /healthz` | **Available now** |
-| Container image `ghcr.io/sr1k7nth/stride-server` (amd64 + arm64), Compose file, deploy guide incl. hosting on a spare Android phone | **Available now** |
-| Desktop: schema v4 (UUIDs, `updated_at`, tombstones, reminders), sync client + status, reminder bell/tray with notifications, `stride --background` autostart | Next phase |
-| Android (Kotlin + Jetpack Glance): **Today widget** 4×3 (resizable 4×2–4×4) showing the streak and 3–4 todos with the rest scrollable, tap-to-complete, quick-add, task sheet, delete confirm; **Activity widget** 4×4 mini heatmap; Room cache, WorkManager sync every 15 min, local reminder alarms, settings screen | Next phase |
-| ntfy push registration, reminder pushes, signed release APK | After that |
+| Sync server (`server/`) — stdlib Python + SQLite, bearer token, full-state last-write-wins merge, reminder scheduler, ntfy/UnifiedPush publisher, `GET /healthz` | **Available** — 76 tests |
+| Container image `ghcr.io/sr1k7nth/stride-server` (amd64 + arm64), Compose file, deploy guide incl. hosting on a spare Android phone | **Available** |
+| Desktop — schema v4 (UUIDs, `updated_at`, tombstones, reminders), inline sync tray + status pill, sync client, reminder bells/editor + local notifications, `stride --background` autostart | **Available** — 53 tests |
+| Android app (`android/`, Kotlin + Jetpack Glance + Compose Material 3) — **Today widget** 4×3 default, resizable 4×2–4×4, fixed header/footer, scrollable task list, tap-to-complete, quick-add, task sheet, delete; **Heatmap widget** 4×4 last 12 weeks; task sheet with repeat/reminder, streak/heatmap UI, settings screen, SQLite cache, WorkManager sync, local `AlarmManager` reminders, UnifiedPush/ntfy support | **Available** — debug and release APKs build, 11 unit tests pass; see [Android app](#android-app) |
+| Signed release APK | Built in CI when Android signing secrets are configured; debug APK is always produced |
+
+### Android app
+
+The app lives in [`android/`](android) with package id `dev.sr1k7nth.stride`.
+
+**Build locally** (JDK 17 and Android SDK platform 35 / build-tools 35):
+
+```sh
+cd android
+./gradlew testDebugUnitTest assembleDebug
+# APK: app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+The Gradle wrapper downloads Gradle 8.11.1 and dependencies on first use.
+GitHub Actions also builds and tests every change under `android/`
+([`.github/workflows/android.yml`](.github/workflows/android.yml)) and uploads
+`stride-debug.apk` as the `stride-android-apk` artifact. To also produce a
+signed release APK there, add repository secrets
+`ANDROID_KEYSTORE_BASE64` (base64 of a JKS keystore),
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`;
+the workflow then uploads `stride-release.apk` alongside the debug APK. Without
+those secrets, local `assembleRelease` still works and produces
+`app-release-unsigned.apk` for manual signing.
+
+**Widgets**
+
+- **Stride Today** (default 4×3, resizable 4×2–4×4): fixed header with the date
+  and current streak, a scrollable list of due/overdue and upcoming tasks
+  (3–4 rows visible at the default size, more when enlarged), and a fixed
+  footer with counts, `+ Add` and `Open`. The circle completes a task for
+  today; tapping the title opens the app's task sheet for editing; `×` deletes
+  the task (a sync tombstone).
+- **Stride Heatmap** (4×4): the last twelve weeks of completions, Monday-first,
+  with a five-step green ramp, total completed, current streak and best streak.
+  Tapping a cell opens the app.
+
+Add either widget from the Android home-screen widget picker. Both refresh
+after edits, syncs, reminders and day rollover (the worker and alarm ticks
+re-run them).
+
+**In the app**
+
+- Quick-add field and **+** button. The task sheet edits title, repeat preset
+  (Once, Daily, Weekdays, Weekly, Every 2 weeks, Monthly), reminder on/off,
+  time `HH:MM`, date `YYYY-MM-DD` for one-offs, and deletes with confirmation.
+- Lists split into `TO DO`, `DONE TODAY` and `UPCOMING`, with a streak card and
+  a 12-week heatmap. Checkboxes complete/un-complete; `×` deletes.
+- **Settings**: server URL, bearer token, sync interval (15/30/60 minutes),
+  Test connection, Save, Forget, Sync now, push status/controls, and links to
+  allow notifications or exact alarms if Android has blocked them.
+- **Sync**: WorkManager periodic work every 15–60 minutes (`NetworkType.CONNECTED`),
+  debounced one-shot work after every local edit, a one-shot on push receipt,
+  and one on Save. Reminder pushes call sync too, as documented in
+  [`docs/sync.md`](docs/sync.md). The local cache mirrors the sync wire schema
+  in SQLite and merges the server snapshot per record.
+- **Reminders**: `AlarmManager` (`setExactAndAllowWhileIdle` when permitted,
+  otherwise `setAndAllowWhileIdle`) schedules the next due trigger from the
+  same rules as desktop/server. `ReminderReceiver` shows notifications with tag
+  `stride:<task_uuid>:<occurrence>` and logs them in `reminder_log`; boot,
+  app update, time/timezone changes and exact-alarm permission changes re-arm
+  the alarm. One-off reminders catch up for 24 hours; recurring reminders ring
+  on each due day until completed.
+- **Push**: install the [ntfy](https://ntfy.sh) Android app (or another
+  UnifiedPush distributor), open Settings → **Enable push** and pick the
+  distributor if prompted. UnifiedPush delivers an endpoint; the app registers
+  it with `POST /api/v1/push/register` using the saved server URL/token. Push
+  is optional: everything works with polling and local alarms. If no
+  distributor is installed the status stays on "Waiting for a distributor…".
+
+Android 13+ asks for notification permission on first launch; if denied,
+Settings → **Open notification settings** takes you to the system toggle.
+On Android 12+ exact alarms are a special access; Settings offers **Allow exact
+alarms** when it is off. The manifest allows cleartext HTTP so a LAN or
+Tailscale `http://` server works; put HTTPS in front for public hosts.
 
 ### Try the server
 
@@ -389,12 +576,14 @@ volume or disk.
 ## Command line
 
 ```sh
-stride            # show the widget (or toggle it if already focused)
-stride --count    # print the number of tasks due today, then exit
+stride              # show the widget (or toggle it if already focused)
+stride --background # start hidden; sync, timers and reminders keep running
+stride --count      # print the number of tasks due today, then exit
 ```
 
 `--count` is headless and side-effect free — useful for status bars, scripts and
-the DMS plugin.
+the DMS plugin. `--background` is intended for autostart entries; a second
+`stride` launch or a reminder notification presents the window.
 
 ## Development
 
@@ -405,26 +594,33 @@ cd linux-todo
 # Run from the source tree without installing
 PYTHONPATH=. python3 -m stride
 
-# Desktop tests (24: store, recurrence, streaks, migration, ordering)
+# Desktop tests (53: store/migration, recurrence, streaks, ordering,
+# reminders, sync + real-server end-to-end)
 PYTHONPATH=. python3 -m unittest discover -s tests -v
 
 # Server tests (76: validation, merge, reminders, HTTP) — stdlib only
 cd server && python3 -m unittest discover -s tests -t . -v
+
+# Android unit tests + debug APK (needs JDK 17 + Android SDK 35)
+cd ../android && ./gradlew testDebugUnitTest assembleDebug
 ```
 
 Layout:
 
 ```
-stride/store.py       SQLite schema, recurrence math, day counts, streaks, migration, ordering
+stride/store.py       SQLite schema v4, snapshot export/apply, reminder log, migrations
+stride/reminders.py   local reminder rules and scheduler (GNotification in app.py)
+stride/sync.py        sync config, HTTP client (worker thread) and sync-once merge
 stride/heatmap.py     cairo heatmap widget (hover, click, pulse)
-stride/app.py         GTK4 window, task lists, rename, drag-to-reorder, --count CLI
+stride/app.py         GTK4 window, task lists, reminders, sync tray/status, --background, --count
 stride/style.css      Vague palette and widget styling
-tests/                24 desktop unit tests (store, recurrence, streaks, migration, drop order)
+tests/                53 desktop unit tests (store, recurrence, streaks, migration, order, reminders, sync)
 server/               self-hostable sync server: stdlib Python + SQLite, Dockerfile, Compose
 server/tests/         76 server unit tests (protocol, merge, reminders, HTTP)
+android/              Kotlin + Jetpack Glance app, two widgets, Gradle wrapper, 11 unit tests
 docs/sync.md          sync protocol, merge rules, reminder rules, push, endpoints
 docs/deploy.md        deployment guide (Compose, VPS, PaaS, spare phone, ntfy, backups)
-.github/workflows/    CI: server tests, multi-arch image to GHCR
+.github/workflows/    CI: server tests + multi-arch image to GHCR, Android tests + APK
 integrations/         niri snippet, DMS plugin, desktop entry, icon
 install.sh            per-user installer
 ```
@@ -461,7 +657,47 @@ ID exactly (`dev.sr1k7nth.Stride`). Run `niri validate` and
 `--system-site-packages`.
 
 **A second launch starts nothing** — that is intended: Stride is single-instance
-and the second launch toggles visibility. Use `Ctrl+Q` to quit fully.
+and the second launch toggles visibility. Use `Ctrl+Q` to quit fully. If it was
+started with `--background`, the second launch shows the hidden window.
+
+**Sync pill shows `sync offline`** — open the sync tray (click the pill) and
+check the error under the fields. Run **Test connection**; it calls
+`GET /api/v1/ping`. Common causes: missing scheme in the URL, wrong bearer
+token (`401`), server not listening on that interface/firewall, or a
+self-signed HTTPS certificate. A trailing `/api/v1` in the URL is accepted.
+`syncing…` can stay for a few seconds while the worker finishes a request on a
+slow link; after success it becomes `synced HH:MM`.
+
+**No reminder notifications** — Stride sends reminders through the desktop
+notification daemon (`Gio.Notification`). Check that notifications are not in
+"Do not disturb" mode and that a notification daemon is running. The task must
+be open (not completed/deleted); recurring reminders ring on each due day until
+completed, and a one-off reminder needs a date. A reminder set for a time
+already past today does not fire retroactively if the task was created after
+that moment; a one-off past reminder catches up for 24 hours. If the clock or
+timezone changes, the next 15-second tick reschedules.
+
+**Reminder appears twice / old reminders repeat** — normally the
+`reminder_log` table prevents repeats. If you copied a database from an old
+Stride version, the bounded catch-up windows still apply; removing a stuck row
+from `reminder_log` (or un-ticking/re-ticking the task) resets that occurrence.
+
+**Android: no reminder notification** — allow notifications (Settings → Open
+notification settings), allow exact alarms for precise timing, and exempt
+Stride (and ntfy) from battery optimization. Recurring tasks must be due; a
+one-off needs a date. Open the app once after boot or timezone changes so
+`BootReceiver` can re-arm the alarm.
+
+**Android: push says "Waiting for a distributor…"** — install the ntfy app (or
+another UnifiedPush distributor), make sure it is selected as the UnifiedPush
+distributor, tap **Enable push** again in Stride, then **Refresh** in Settings.
+Check that URL/token are saved first: the endpoint is registered with
+`POST /api/v1/push/register` using those credentials. Without push, sync still
+runs every 15 minutes and local alarms still show reminders.
+
+**Android build fails** — use JDK 17, install Android SDK platform 35 and
+build-tools 35, and run from `android/` with `./gradlew`. The first build
+downloads Gradle and dependencies.
 
 ## Uninstall
 
@@ -483,6 +719,9 @@ niri msg action load-config-file
 ```
 
 Your history stays in `~/.local/share/stride/stride.db` until you delete it too.
+The Android app is uninstalled like any other app (`adb uninstall
+dev.sr1k7nth.stride` or from Android settings); remove widgets first if the
+launcher asks.
 
 ## Credits and links
 
