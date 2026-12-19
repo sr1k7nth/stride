@@ -442,7 +442,7 @@ class StrideWindow(Gtk.ApplicationWindow):
 
     def _ping_worker(self, url: str, token: str) -> None:
         try:
-            info = SyncClient(url, token).ping(timeout=10.0)
+            info = SyncClient(url, token, timeout=10.0).ping()
         except SyncError as exc:
             GLib.idle_add(self._test_connection_done, None, str(exc))
             return
